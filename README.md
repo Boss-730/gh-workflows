@@ -30,6 +30,7 @@ jobs:
 |------|-----------------|
 | `.github/workflows/pr-title.yml` | PR title follows Conventional Commits (`type(scope)!: description`) |
 | `.github/workflows/actionlint.yml` | The calling repo's own `.github/workflows/**` files are valid |
+| `.github/workflows/labeler.yml` | Applies PR labels from the calling repo's own `.github/labeler.yml` |
 
 See `CLAUDE.md` for the design rule on what belongs here versus what stays in
 a product repo, and for versioning guidance.

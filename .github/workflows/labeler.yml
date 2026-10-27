@@ -1,0 +1,38 @@
+name: Labeler (reusable)
+
+# Auto-labels a pull request from a config file that lives in the CALLING
+# repo (the label rules are product-specific; the mechanism that applies
+# them is not). pull_request_target is deliberate: actions/labeler needs
+# write access to add labels even on a PR from a fork, which a plain
+# pull_request trigger would not grant. It only reads the diff via the API —
+# it never checks out or executes the PR's code.
+#
+#   jobs:
+#     label:
+#       uses: Boss-730/gh-workflows/.github/workflows/labeler.yml@main
+on:
+  workflow_call:
+    inputs:
+      configuration_path:
+        description: 'Path, in the calling repo, to the labeler config file'
+        type: string
+        required: false
+        default: '.github/labeler.yml'
+      sync_labels:
+        description: 'Remove labels when their matching files are no longer changed'
+        type: boolean
+        required: false
+        default: true
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  label:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/labeler@v5
+        with:
+          configuration-path: ${{ inputs.configuration_path }}
+          sync-labels: ${{ inputs.sync_labels }}

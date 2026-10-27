@@ -35,6 +35,7 @@ with only its `with:` inputs changing? If no, it stays local to that project.
 |------|---------|-----------------|
 | `pr-title.yml` | Conventional Commits check on a PR title/body | `pr_title` (required), `pr_body`, `types`, `max_length`, `min_description_length` (all optional, sensible defaults) |
 | `actionlint.yml` | Runs `actionlint` against the calling repo's own `.github/workflows/**` | none |
+| `labeler.yml` | Applies `actions/labeler` using a config file that lives in the calling repo | `configuration_path`, `sync_labels` (both optional, default to `.github/labeler.yml` and `true`) |
 
 ## Versioning
 
