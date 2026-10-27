@@ -46,6 +46,7 @@ permissions:
 
 jobs:
   lint-title:
+    name: Lint title
     runs-on: ubuntu-24.04
 
     steps:
