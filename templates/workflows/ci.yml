@@ -1,0 +1,26 @@
+name: CI
+
+run-name: 'CI: ${{ github.event.pull_request.title }}'
+
+# Pull requests only. Pushes to main are handled by release.yml, which runs
+# the full tier — a fast-tier run there as well would be a wasted subset.
+on:
+  pull_request:
+    branches: [main]
+    # `edited` is not in the default set: retargeting a PR onto main fires
+    # only `edited`, and without it that PR never gets a CI status.
+    types: [opened, synchronize, reopened, edited]
+
+# A new push makes the in-flight run for that branch pointless.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    uses: ./.github/workflows/quality.yml
+    with:
+      tier: fast

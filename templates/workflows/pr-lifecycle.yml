@@ -1,0 +1,30 @@
+name: PR lifecycle
+
+# Weekday check: a PR open more than two days gets a `stale-branch` label and
+# one comment; more than three open PRs gets a warning on the newest. It
+# warns, it never blocks. Release-please and Dependabot PRs are exempt.
+on:
+  schedule:
+    - cron: '0 8 * * 1-5'
+  pull_request:
+    branches: [main]
+    types: [opened, reopened]
+  workflow_dispatch:
+
+concurrency:
+  group: pr-lifecycle
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lifecycle:
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    uses: Boss-730/gh-workflows/.github/workflows/pr-lifecycle.yml@main
+    with:
+      max_age_days: 2
+      max_open_prs: 3

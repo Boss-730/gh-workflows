@@ -1,0 +1,16 @@
+name: Labeler
+
+# Labels PRs from .github/labeler.yml (the rules are yours; copy
+# templates/labeler.yml as a starting point). pull_request_target gives the
+# write access labelling needs; the labeler never checks out PR code.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  label:
+    uses: Boss-730/gh-workflows/.github/workflows/labeler.yml@main

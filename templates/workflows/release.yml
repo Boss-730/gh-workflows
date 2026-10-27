@@ -1,0 +1,93 @@
+name: Release
+
+run-name: 'Release check: ${{ github.event.head_commit.message || github.ref_name }}'
+
+# Everything that happens to main happens here, in order:
+#   quality (full)  →  release-please  →  deploy (only if a release was created)
+# If quality fails, nothing after it runs — no tag, no release, no deploy.
+#
+# Turn OFF your host's own "deploy on push to main" once this is proven,
+# or every merge deploys twice and un-released code goes live.
+on:
+  push:
+    branches: [main]
+
+# Never cancel a run on main: it could abort between tagging and deploying,
+# leaving a published release that was never shipped.
+concurrency:
+  group: release-main
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  # Re-runs on the merged result, not a repeat of the PR run: two PRs can each
+  # pass against an old main and still break once both have merged.
+  quality:
+    uses: ./.github/workflows/quality.yml
+    with:
+      tier: full
+
+  release-please:
+    needs: quality
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: Boss-730/gh-workflows/.github/workflows/release-please.yml@main
+    secrets:
+      app_id: ${{ secrets.RELEASE_APP_ID }}
+      app_private_key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+
+  deploy:
+    name: Deploy
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    runs-on: ubuntu-24.04
+    # Shared with any rollback/hotfix workflow so deploys never race.
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      # Deploy exactly what was tagged, not whatever main is now.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
+
+      # REPLACE: your host's deploy command, e.g. `railway up --service ...`
+      # with the token from secrets. Fails until edited, on purpose.
+      - name: Deploy
+        run: |
+          echo "::error::Deploy step not configured — edit .github/workflows/release.yml."
+          exit 1
+
+      # REPLACE the URL. `railway up` (or any deploy CLI) finishing is not proof
+      # the app is serving; this makes the job tell the truth.
+      - name: Verify the deployment is serving
+        env:
+          URL: https://example.com/health
+        run: |
+          for attempt in $(seq 1 10); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$URL" || echo 000)
+            if [[ "$code" == "200" ]]; then
+              echo "Health check passed on attempt ${attempt}."
+              exit 0
+            fi
+            echo "Attempt ${attempt}: HTTP ${code}. Retrying in 15s."
+            sleep 15
+          done
+          echo "::error::${URL} did not return 200 after 10 attempts."
+          exit 1
+
+  # Any failure above becomes a GitHub issue that notifies you and stays open.
+  alert:
+    needs: [quality, release-please, deploy]
+    if: failure()
+    permissions:
+      issues: write
+    uses: Boss-730/gh-workflows/.github/workflows/failure-issue.yml@main
+    with:
+      title: 'Release pipeline failed on main'
+      body: >-
+        The Release workflow failed on main. Open the run to see which job.
+        Close this issue once it is resolved.

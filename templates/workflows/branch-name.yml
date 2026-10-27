@@ -1,0 +1,20 @@
+name: Branch name
+
+# Enforces <prefix>/<kebab-description>. Bot branches are exempt.
+run-name: 'Branch name: ${{ github.head_ref }}'
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  branch-name:
+    uses: Boss-730/gh-workflows/.github/workflows/branch-name.yml@main
+    with:
+      branch_name: ${{ github.head_ref }}
+      # Optional — the default is feature|fix|doc|chore|hotfix.
+      # prefixes: 'feature|fix|doc|chore|hotfix'

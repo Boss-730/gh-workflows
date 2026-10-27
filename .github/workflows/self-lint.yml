@@ -14,3 +14,7 @@ permissions:
 jobs:
   lint:
     uses: ./.github/workflows/actionlint.yml
+    with:
+      # The copy-paste templates are workflows too; a broken template is
+      # broken in every project that copies it.
+      extra_paths: 'templates/workflows/*.yml'

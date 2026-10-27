@@ -1,0 +1,56 @@
+name: Quality
+
+# The ONE definition of "good enough to ship" for this project. No triggers of
+# its own: ci.yml calls it on pull requests and release.yml calls it on main
+# before anything is tagged, so a check added here guards both, and nobody can
+# weaken the release gate by editing the PR workflow.
+#
+# This file stays in your project (not in gh-workflows) because what "good
+# enough" means is project-specific. The steps below are a Node example —
+# replace them with your stack's checks.
+on:
+  workflow_call:
+    inputs:
+      tier:
+        description: >-
+          fast — the checks every PR must pass. full — fast plus the slower
+          checks (production build, etc.), run on main before a release.
+        type: string
+        default: fast
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Static checks and unit tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+
+  # Full tier only — too slow for every PR push, but must pass before a tag.
+  build:
+    name: Production build
+    if: inputs.tier == 'full'
+    needs: checks
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+
+  # Integration tests against real services belong here too, on BOTH tiers
+  # and blocking. Use `services:` for databases (see the healthcare-hr-portal
+  # repo's quality.yml for a MySQL + Redis example). Never leave them on
+  # continue-on-error: a check that cannot fail is not a check.
