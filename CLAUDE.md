@@ -48,7 +48,7 @@ here was extracted from a pipeline proven end to end there.
 |------|---------|-----------------|
 | `pr-title.yml` | Conventional Commits check on a PR title/body | `pr_title` (required), `pr_body`, `types`, `max_length`, `min_description_length` |
 | `branch-name.yml` | Branch is `<prefix>/<kebab-description>`; bot branches exempt | `branch_name` (required), `prefixes`, `exempt_pattern` |
-| `actionlint.yml` | actionlint over the caller's `.github/workflows/**` | `extra_paths` (optional, space-separated globs) |
+| `actionlint.yml` | actionlint over the caller's `.github/workflows/**` | none |
 | `labeler.yml` | `actions/labeler` with a config file in the calling repo | `configuration_path`, `sync_labels` |
 | `pr-lifecycle.yml` | Labels/comments on PRs past an age limit; warns when too many are open. Call on a schedule. Caller job needs `pull-requests: write`, `issues: write` | `max_age_days` (2), `max_open_prs` (3), `exempt_pattern`, `stale_label` |
 | `failure-issue.yml` | Opens an issue (or comments on the open one with the same title) when a caller job fails. Use with `if: failure()`. Caller job needs `issues: write` | `title`, `body` (required), `label` |

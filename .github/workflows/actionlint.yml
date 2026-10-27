@@ -9,15 +9,7 @@ name: Actionlint (reusable)
 #     lint:
 #       uses: Boss-730/gh-workflows/.github/workflows/actionlint.yml@main
 on:
-  workflow_call:
-    inputs:
-      extra_paths:
-        description: >-
-          Space-separated extra workflow files to lint, beyond
-          .github/workflows/ (which is always linted). Globs are expanded.
-        type: string
-        required: false
-        default: ''
+  workflow_call: {}
 
 permissions:
   contents: read
@@ -37,12 +29,4 @@ jobs:
         run: bash <(curl -s https://raw.githubusercontent.com/rhysd/actionlint/main/scripts/download-actionlint.bash)
 
       - name: Run actionlint
-        env:
-          EXTRA: ${{ inputs.extra_paths }}
-        run: |
-          ./actionlint -color
-          if [[ -n "$EXTRA" ]]; then
-            # Unquoted on purpose: split into paths and expand globs.
-            # shellcheck disable=SC2086
-            ./actionlint -color $EXTRA
-          fi
+        run: ./actionlint -color

@@ -14,7 +14,27 @@ permissions:
 jobs:
   lint:
     uses: ./.github/workflows/actionlint.yml
-    with:
-      # The copy-paste templates are workflows too; a broken template is
-      # broken in every project that copies it.
-      extra_paths: 'templates/workflows/*.yml'
+
+  # The copy-paste templates are workflows too: a broken template is broken in
+  # every project that copies it. They reference each other by consumer paths
+  # (./.github/workflows/quality.yml), so lint them laid out the way a
+  # consumer will have them, not where they sit in this repo.
+  templates:
+    name: Lint templates as a consumer
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+
+      - name: Download actionlint
+        run: bash <(curl -s https://raw.githubusercontent.com/rhysd/actionlint/main/scripts/download-actionlint.bash)
+
+      - name: Lint templates in a consumer-shaped directory
+        run: |
+          consumer="${RUNNER_TEMP}/consumer"
+          mkdir -p "${consumer}/.github/workflows"
+          cp templates/workflows/*.yml "${consumer}/.github/workflows/"
+          cp templates/actionlint.yaml "${consumer}/.github/actionlint.yaml"
+          cd "$consumer"
+          git init -q
+          "${GITHUB_WORKSPACE}/actionlint" -color
