@@ -1,0 +1,183 @@
+name: PR title (reusable)
+
+# Shared Conventional Commits check for a PR title. Call this from a thin
+# wrapper workflow in the consuming repo rather than copying the bash:
+#
+#   jobs:
+#     lint-title:
+#       uses: Boss-730/gh-workflows/.github/workflows/pr-title.yml@main
+#       with:
+#         pr_title: ${{ github.event.pull_request.title }}
+#         pr_body: ${{ github.event.pull_request.body }}
+#
+# Inputs are explicit rather than read from `github.event` directly inside
+# this file. That keeps the contract versionable and working the same way
+# regardless of what triggered the calling workflow.
+on:
+  workflow_call:
+    inputs:
+      pr_title:
+        description: 'The pull request title to lint'
+        type: string
+        required: true
+      pr_body:
+        description: 'The pull request body — checked for a BREAKING CHANGE: footer'
+        type: string
+        required: false
+        default: ''
+      types:
+        description: 'Allowed Conventional Commits types, pipe-separated'
+        type: string
+        required: false
+        default: 'feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert'
+      max_length:
+        description: 'Maximum title length'
+        type: number
+        required: false
+        default: 72
+      min_description_length:
+        description: 'Minimum description length (the text after the colon)'
+        type: number
+        required: false
+        default: 10
+
+permissions:
+  contents: read
+
+jobs:
+  lint-title:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Check title against Conventional Commits
+        env:
+          # Passed as env vars, never interpolated into the script body: a
+          # title containing $(...) or backticks would otherwise execute.
+          PR_TITLE: ${{ inputs.pr_title }}
+          PR_BODY: ${{ inputs.pr_body }}
+          TYPES: ${{ inputs.types }}
+          MAX_LEN: ${{ inputs.max_length }}
+          MIN_DESC_LEN: ${{ inputs.min_description_length }}
+        run: |
+          set -uo pipefail
+
+          errors=()
+
+          # --- Structure -----------------------------------------------------
+          # Loose parse first so we can report a precise reason rather than a
+          # single unhelpful "does not match pattern".
+          if [[ ! "$PR_TITLE" =~ ^([a-zA-Z]+)(\(([^\)]*)\))?(!)?:[[:space:]](.*)$ ]]; then
+            if [[ "$PR_TITLE" =~ ^([a-zA-Z]+)(\([^\)]*\))?(!)?: ]]; then
+              errors+=("No description after the colon.")
+            elif [[ "$PR_TITLE" =~ ^([a-zA-Z]+)(\([^\)]*\))?(!)?:[^[:space:]] ]]; then
+              errors+=("Missing a space after the colon — write 'feat(scope): add …', not 'feat(scope):add …'.")
+            else
+              errors+=("Does not match '<type>(<scope>)!: <description>'. Example: 'feat(auth): add password reset flow'.")
+            fi
+            type=""; scope=""; bang=""; desc=""
+          else
+            type="${BASH_REMATCH[1]}"
+            scope="${BASH_REMATCH[3]}"
+            bang="${BASH_REMATCH[4]}"
+            desc="${BASH_REMATCH[5]}"
+          fi
+
+          # --- Type ----------------------------------------------------------
+          if [[ -n "$type" ]] && [[ ! "$type" =~ ^($TYPES)$ ]]; then
+            errors+=("'$type' is not an allowed type. Use one of: ${TYPES//|/, }.")
+          fi
+
+          # --- Scope ---------------------------------------------------------
+          # Scope is optional and deliberately not restricted to a fixed list —
+          # only the shape is checked, not a project-specific allowlist.
+          if [[ "$PR_TITLE" == *"()"* ]]; then
+            errors+=("Empty scope '()' — either name a scope or drop the parentheses entirely.")
+          elif [[ -n "$scope" ]] && [[ ! "$scope" =~ ^[a-z0-9][a-z0-9-]*$ ]]; then
+            errors+=("Scope '$scope' must be lowercase letters, digits and hyphens only (e.g. 'auth', 'report-schedules').")
+          fi
+
+          # --- Description ---------------------------------------------------
+          if [[ -n "$desc" ]]; then
+            if (( ${#desc} < MIN_DESC_LEN )); then
+              errors+=("Description is only ${#desc} characters — say what changed (minimum $MIN_DESC_LEN).")
+            fi
+
+            if [[ "$desc" == *. ]]; then
+              errors+=("Drop the trailing full stop.")
+            fi
+
+            # Capitalised first word, but tolerate acronyms (e.g. CQC, DBS,
+            # NMC, JWT, AI, CSV). An acronym has no lowercase second
+            # character; a sentence-cased word does.
+            if [[ "$desc" =~ ^[A-Z][a-z] ]]; then
+              errors+=("Start the description lowercase ('add …', not '${desc%% *} …'). Acronyms are fine.")
+            fi
+
+            # Imperative mood. Heuristic on the most common offenders only.
+            first_word="${desc%% *}"
+            case "${first_word,,}" in
+              added|adds|adding|fixed|fixes|fixing|updated|updates|updating|\
+              changed|changes|changing|removed|removes|removing|\
+              created|creates|creating|refactored|refactors|refactoring|\
+              implemented|implements|implementing|bumped|bumps|bumping)
+                errors+=("Use the imperative mood: '$first_word' should be the bare verb (e.g. 'add', 'fix', 'update').")
+                ;;
+            esac
+          fi
+
+          # --- Length --------------------------------------------------------
+          if (( ${#PR_TITLE} > MAX_LEN )); then
+            errors+=("Title is ${#PR_TITLE} characters — trim to $MAX_LEN or fewer. Detail belongs in the PR body.")
+          fi
+
+          # --- Breaking changes ----------------------------------------------
+          # Anchored to the start of a line, because a footer IS a line — it
+          # is not a phrase somewhere in prose. A plain substring match would
+          # fail any pull request that merely *describes* the convention.
+          if grep -qE '^[[:space:]]*BREAKING CHANGE:' <<< "$PR_BODY"; then
+            has_breaking_footer=true
+          else
+            has_breaking_footer=false
+          fi
+
+          if [[ -n "$bang" ]] && [[ "$has_breaking_footer" == false ]]; then
+            errors+=("Title is marked breaking with '!' but the body has no 'BREAKING CHANGE:' footer explaining the migration. The footer must start its own line.")
+          fi
+          if [[ -z "$bang" ]] && [[ "$has_breaking_footer" == true ]]; then
+            errors+=("Body has a 'BREAKING CHANGE:' footer but the title is missing the '!' before the colon.")
+          fi
+
+          # --- Report --------------------------------------------------------
+          if (( ${#errors[@]} == 0 )); then
+            echo "PR title is valid: $PR_TITLE"
+            {
+              echo "### PR title check passed"
+              echo
+              echo '```'
+              echo "$PR_TITLE"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          {
+            echo "### PR title check failed"
+            echo
+            echo '```'
+            echo "$PR_TITLE"
+            echo '```'
+            echo
+            for e in "${errors[@]}"; do
+              echo "- $e"
+            done
+            echo
+            echo "Format: \`<type>(<scope>)!: <description>\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          for e in "${errors[@]}"; do
+            echo "::error title=PR title::$e"
+          done
+
+          echo
+          echo "Format: <type>(<scope>)!: <description>"
+          exit 1
