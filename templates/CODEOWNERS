@@ -1,0 +1,10 @@
+# Copy to .github/CODEOWNERS. Later lines win for the paths they match.
+#
+# Has no enforcement power on its own — it only pre-fills suggested reviewers
+# until "Require review from Code Owners" is ticked in main's branch
+# protection (which needs a paid plan on a private repo).
+
+*  @Boss-730
+
+# /prisma/   @Boss-730
+# /.github/  @Boss-730

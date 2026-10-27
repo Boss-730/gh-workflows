@@ -1,8 +1,41 @@
 # gh-workflows
 
-Shared, reusable GitHub Actions workflows for projects under this account.
-Each file here is a `workflow_call` workflow — it does nothing on its own and
-has no triggers of its own. A consuming repo references it like this:
+Shared, reusable GitHub Actions workflows for projects under this account,
+with templates and a setup guide for connecting a new project.
+
+**Connecting a new project? Start with
+[`docs/new-project-setup.md`](docs/new-project-setup.md).**
+
+## What you get
+
+Once a project is connected:
+
+- Every PR is checked for a Conventional Commits title, a valid branch name,
+  valid workflow YAML, and the project's own quality gate.
+- PRs are labelled by area automatically.
+- PRs open longer than two days, or more than three open at once, get
+  flagged.
+- Dependencies update weekly in grouped PRs whose titles pass the checks.
+- Merging to `main` keeps one standing release PR up to date. Merging that PR
+  bumps the version, writes the changelog, tags, publishes a GitHub Release
+  and deploys.
+- A failed release or deploy opens a GitHub issue.
+
+## Reusable workflows
+
+| File | What it does |
+|------|-----------------|
+| `.github/workflows/pr-title.yml` | PR title follows Conventional Commits (`type(scope)!: description`) |
+| `.github/workflows/branch-name.yml` | Branch is `<prefix>/<kebab-description>` (bot branches exempt) |
+| `.github/workflows/actionlint.yml` | The calling repo's workflow files are valid |
+| `.github/workflows/labeler.yml` | Applies PR labels from the calling repo's `.github/labeler.yml` |
+| `.github/workflows/pr-lifecycle.yml` | Flags PRs open too long and warns when too many are open (run on a schedule) |
+| `.github/workflows/failure-issue.yml` | Opens or updates a GitHub issue when a caller's job fails |
+| `.github/workflows/release-please.yml` | Release PR / tag / GitHub Release via release-please and a GitHub App token |
+
+Inputs, secrets and permissions for each are in [`CLAUDE.md`](CLAUDE.md).
+
+## A consumer looks like this
 
 ```yaml
 # .github/workflows/pr-title.yml in a consuming repo
@@ -24,25 +57,11 @@ jobs:
       pr_body: ${{ github.event.pull_request.body }}
 ```
 
-## What's here
+Ready-made versions of every wrapper, plus a quality/CI/release skeleton,
+are in [`templates/`](templates/).
 
-| File | What it checks |
-|------|-----------------|
-| `.github/workflows/pr-title.yml` | PR title follows Conventional Commits (`type(scope)!: description`) |
-| `.github/workflows/actionlint.yml` | The calling repo's own `.github/workflows/**` files are valid |
-| `.github/workflows/labeler.yml` | Applies PR labels from the calling repo's own `.github/labeler.yml` |
-| `.github/workflows/branch-name.yml` | Branch is `<prefix>/<kebab-description>` (bot branches exempt) |
-| `.github/workflows/pr-lifecycle.yml` | Flags PRs open too long and warns when too many are open (run on a schedule) |
-| `.github/workflows/failure-issue.yml` | Opens or updates a GitHub issue when a caller's job fails |
+## Docs
 
-See `CLAUDE.md` for the design rule on what belongs here versus what stays in
-a product repo, and for versioning guidance.
-
-## Adding a consuming repo
-
-1. Add a thin wrapper workflow (see the example above) with the real trigger.
-2. Reference `@main` while iterating; switch to a pinned tag once this
-   library has a tagged release.
-3. If the consuming repo's `CLAUDE.md` tracks CI/CD conventions, add a line
-   pointing back here so a future Claude Code session in that repo knows
-   where the actual check logic lives.
+- [`docs/new-project-setup.md`](docs/new-project-setup.md): the ordered checklist.
+- [`docs/lessons-learned.md`](docs/lessons-learned.md): the traps behind the design.
+- [`templates/CLAUDE-snippet.md`](templates/CLAUDE-snippet.md): conventions to paste into each project's `CLAUDE.md`.

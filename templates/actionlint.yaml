@@ -1,0 +1,7 @@
+# Copy to .github/actionlint.yaml.
+self-hosted-runner:
+  labels: []
+
+# List every repository variable your workflows read as `vars.NAME`.
+# Without this actionlint flags them as possibly undefined.
+config-variables: []

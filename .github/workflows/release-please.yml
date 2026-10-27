@@ -1,0 +1,108 @@
+name: Release Please (reusable)
+
+# Runs release-please with a GitHub App token and reports whether this push
+# created a release. It does NOT build, test or deploy — the caller runs its
+# own quality gate before this job (`needs:`) and its own deploy after it
+# (gated on the `release_created` output). Those are product-specific; the
+# versioning mechanism is not.
+#
+# How release-please works: every push to main updates ONE standing release
+# pull request that lists the Conventional Commits merged since the last
+# release. Nothing is tagged until a human merges that PR. Merging it is the
+# release decision: the next run bumps the version, writes CHANGELOG.md,
+# creates the tag and the GitHub Release, and returns release_created=true.
+#
+# Why an App token and not GITHUB_TOKEN: a pull request opened with
+# GITHUB_TOKEN does not trigger `pull_request` workflows, so the release PR
+# would never get CI or PR-title statuses and could never satisfy required
+# checks. A personal access token would work but belongs to one person.
+#
+#   jobs:
+#     release-please:
+#       needs: quality
+#       permissions: { contents: write, pull-requests: write }
+#       uses: Boss-730/gh-workflows/.github/workflows/release-please.yml@main
+#       secrets:
+#         app_id: ${{ secrets.RELEASE_APP_ID }}
+#         app_private_key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+#     deploy:
+#       needs: release-please
+#       if: needs.release-please.outputs.release_created == 'true'
+#       ...  checkout ref: ${{ needs.release-please.outputs.tag_name }}
+on:
+  workflow_call:
+    inputs:
+      config_file:
+        description: 'release-please config file, in the calling repo'
+        type: string
+        required: false
+        default: 'release-please-config.json'
+      manifest_file:
+        description: 'release-please manifest file, in the calling repo'
+        type: string
+        required: false
+        default: '.release-please-manifest.json'
+    secrets:
+      app_id:
+        description: 'ID of the GitHub App that opens the release PR'
+        required: true
+      app_private_key:
+        description: 'The App private key — the whole .pem, BEGIN and END lines included'
+        required: true
+    outputs:
+      release_created:
+        description: "'true' only on the push that created a release"
+        value: ${{ jobs.release.outputs.release_created }}
+      tag_name:
+        description: 'The tag created, e.g. v1.4.0 — empty when no release'
+        value: ${{ jobs.release.outputs.tag_name }}
+      version:
+        description: 'The version created, e.g. 1.4.0 — empty when no release'
+        value: ${{ jobs.release.outputs.version }}
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release:
+    name: Release PR or publish
+    runs-on: ubuntu-24.04
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+      version: ${{ steps.release.outputs.version }}
+
+    steps:
+      # Fail loudly rather than letting create-github-app-token produce a
+      # cryptic error, and say exactly what to do about it.
+      - name: Require the release App credentials
+        env:
+          APP_ID: ${{ secrets.app_id }}
+          APP_KEY: ${{ secrets.app_private_key }}
+        run: |
+          if [[ -z "${APP_ID:-}" || -z "${APP_KEY:-}" ]]; then
+            echo "::error::The release App secrets are empty in the calling repo."
+            echo ""
+            echo "Create a GitHub App with Contents: read and write and Pull"
+            echo "requests: read and write, install it on the calling repository,"
+            echo "and set its ID and private key as repository secrets. See"
+            echo "docs/new-project-setup.md in Boss-730/gh-workflows."
+            exit 1
+          fi
+          echo "Release App credentials present."
+
+      - name: Mint a token for release-please
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.app_id }}
+          private-key: ${{ secrets.app_private_key }}
+
+      - name: Run release-please
+        id: release
+        uses: googleapis/release-please-action@v5
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          config-file: ${{ inputs.config_file }}
+          manifest-file: ${{ inputs.manifest_file }}

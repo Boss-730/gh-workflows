@@ -1,0 +1,23 @@
+name: PR title
+
+# The PR title becomes the squash-merge commit subject on main, and
+# release-please reads those subjects to decide the next version. So the
+# title is where the Conventional Commits gate sits.
+run-name: 'PR title: ${{ github.event.pull_request.title }}'
+
+on:
+  pull_request:
+    branches: [main]
+    # synchronize so the check reports on every new head commit; without it a
+    # required check goes stale the moment another commit is pushed.
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  lint-title:
+    uses: Boss-730/gh-workflows/.github/workflows/pr-title.yml@main
+    with:
+      pr_title: ${{ github.event.pull_request.title }}
+      pr_body: ${{ github.event.pull_request.body }}

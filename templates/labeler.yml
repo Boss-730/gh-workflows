@@ -1,0 +1,42 @@
+# Copy to .github/labeler.yml and replace the area globs with this project's
+# own folders. Labels are created on first use; recolour them any time in the
+# repo's Labels page. A glob that matches nothing never fires and never
+# errors — add a label here whenever you add a new module.
+
+'area:api':
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'src/server/**'
+
+'area:ui':
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'src/app/**'
+
+'area:db':
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'prisma/**'
+          - 'migrations/**'
+
+'area:ci':
+  - changed-files:
+      - any-glob-to-any-file:
+          - '.github/**'
+
+'area:docs':
+  - changed-files:
+      - any-glob-to-any-file:
+          - '**/*.md'
+          - 'docs/**'
+
+'area:tests':
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'tests/**'
+          - '**/*.test.*'
+          - '**/*.spec.*'
+
+# By branch name rather than files — flags the hotfix lane at a glance.
+'type:hotfix':
+  - head-branch: ['^hotfix/']
