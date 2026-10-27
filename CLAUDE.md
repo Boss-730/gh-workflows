@@ -36,6 +36,12 @@ with only its `with:` inputs changing? If no, it stays local to that project.
 | `pr-title.yml` | Conventional Commits check on a PR title/body | `pr_title` (required), `pr_body`, `types`, `max_length`, `min_description_length` (all optional, sensible defaults) |
 | `actionlint.yml` | Runs `actionlint` against the calling repo's own `.github/workflows/**` | none |
 | `labeler.yml` | Applies `actions/labeler` using a config file that lives in the calling repo | `configuration_path`, `sync_labels` (both optional, default to `.github/labeler.yml` and `true`) |
+| `branch-name.yml` | Checks a PR's branch is `<prefix>/<kebab-description>`; bot branches exempt | `branch_name` (required), `prefixes`, `exempt_pattern` |
+| `pr-lifecycle.yml` | Labels/comments on PRs open past an age limit, warns when too many are open. Call it on a schedule. Caller job needs `pull-requests: write` and `issues: write` | `max_age_days` (2), `max_open_prs` (3), `exempt_pattern`, `stale_label` — all optional |
+| `failure-issue.yml` | Opens an issue (or comments on the open one with the same title) when a caller job fails. Use with `if: failure()`. Caller job needs `issues: write` | `title`, `body` (required), `label` (default `ci-failure`) |
+
+`self-lint.yml` is not reusable — it runs actionlint over this repo's own files
+on every PR and push, since nothing else would.
 
 ## Versioning
 

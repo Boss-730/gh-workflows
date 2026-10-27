@@ -31,6 +31,9 @@ jobs:
 | `.github/workflows/pr-title.yml` | PR title follows Conventional Commits (`type(scope)!: description`) |
 | `.github/workflows/actionlint.yml` | The calling repo's own `.github/workflows/**` files are valid |
 | `.github/workflows/labeler.yml` | Applies PR labels from the calling repo's own `.github/labeler.yml` |
+| `.github/workflows/branch-name.yml` | Branch is `<prefix>/<kebab-description>` (bot branches exempt) |
+| `.github/workflows/pr-lifecycle.yml` | Flags PRs open too long and warns when too many are open (run on a schedule) |
+| `.github/workflows/failure-issue.yml` | Opens or updates a GitHub issue when a caller's job fails |
 
 See `CLAUDE.md` for the design rule on what belongs here versus what stays in
 a product repo, and for versioning guidance.

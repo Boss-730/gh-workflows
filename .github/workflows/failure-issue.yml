@@ -1,0 +1,76 @@
+name: Failure issue (reusable)
+
+# Opens a GitHub issue when a caller's job fails — a durable, notifying
+# record instead of a red run nobody happens to look at. If an open issue
+# with the same title already exists, it comments on that one instead, so a
+# repeatedly failing pipeline produces one thread rather than a pile.
+#
+#   jobs:
+#     alert:
+#       needs: [deploy]
+#       if: failure()
+#       permissions: { issues: write }
+#       uses: Boss-730/gh-workflows/.github/workflows/failure-issue.yml@main
+#       with:
+#         title: 'Deploy failed'
+#         body: 'The production deploy did not complete.'
+on:
+  workflow_call:
+    inputs:
+      title:
+        description: 'Issue title — also the key used to find an existing open issue'
+        type: string
+        required: true
+      body:
+        description: 'What failed and what to do about it. The run link is appended automatically.'
+        type: string
+        required: true
+      label:
+        description: 'Label applied to the issue (created if missing)'
+        type: string
+        required: false
+        default: 'ci-failure'
+
+permissions:
+  issues: write
+
+jobs:
+  open-issue:
+    name: Open failure issue
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Open or update the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TITLE: ${{ inputs.title }}
+          BODY: ${{ inputs.body }}
+          LABEL: ${{ inputs.label }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          WORKFLOW: ${{ github.workflow }}
+          SHA: ${{ github.sha }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          set -euo pipefail
+
+          details="- Workflow: ${WORKFLOW}
+          - Run: ${RUN_URL}
+          - Commit: \`${SHA:0:7}\`
+          - Triggered by: @${ACTOR}"
+
+          gh label create "$LABEL" --color D93F0B \
+            --description "Opened automatically by a failing workflow" --force >/dev/null
+
+          existing=$(gh issue list --state open --label "$LABEL" --limit 100 \
+            --json number,title \
+            | jq -r --arg t "$TITLE" '[.[] | select(.title == $t)][0].number // empty')
+
+          if [[ -n "$existing" ]]; then
+            printf 'Failed again.\n\n%s\n\n%s\n' "$BODY" "$details" \
+              | gh issue comment "$existing" --body-file -
+            echo "Commented on existing issue #${existing}."
+          else
+            url=$(printf '%s\n\n%s\n' "$BODY" "$details" \
+              | gh issue create --title "$TITLE" --label "$LABEL" --body-file -)
+            echo "Opened ${url}"
+          fi
