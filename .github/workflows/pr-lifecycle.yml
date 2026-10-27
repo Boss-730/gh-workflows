@@ -1,0 +1,125 @@
+name: PR lifecycle (reusable)
+
+# Flags pull requests that have been open too long, and warns when too many
+# are open at once. Both are leading indicators of branches drifting from
+# main — the state that makes merges conflict and pull requests stack.
+#
+# Comments once per PR (tracked by a hidden marker), never repeatedly, so it
+# is safe to call on a daily schedule. Pull requests from branches matching
+# exempt_pattern are ignored entirely — a standing release-please PR is
+# long-lived by design.
+#
+#   on:
+#     schedule: [{ cron: '0 8 * * 1-5' }]
+#   jobs:
+#     lifecycle:
+#       permissions: { contents: read, pull-requests: write, issues: write }
+#       uses: Boss-730/gh-workflows/.github/workflows/pr-lifecycle.yml@main
+on:
+  workflow_call:
+    inputs:
+      max_age_days:
+        description: 'A PR open longer than this is flagged'
+        type: number
+        required: false
+        default: 2
+      max_open_prs:
+        description: 'More open PRs than this triggers a warning'
+        type: number
+        required: false
+        default: 3
+      exempt_pattern:
+        description: 'Regex (jq/Oniguruma) on the head branch; matching PRs are ignored'
+        type: string
+        required: false
+        default: '^(dependabot/|release-please--)'
+      stale_label:
+        description: 'Label added to a PR that is over the age limit'
+        type: string
+        required: false
+        default: 'stale-branch'
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+jobs:
+  check:
+    name: Check PR age and count
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check open pull requests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          MAX_AGE_DAYS: ${{ inputs.max_age_days }}
+          MAX_OPEN: ${{ inputs.max_open_prs }}
+          EXEMPT: ${{ inputs.exempt_pattern }}
+          STALE_LABEL: ${{ inputs.stale_label }}
+        run: |
+          set -euo pipefail
+
+          stale_marker='<!-- pr-lifecycle:stale -->'
+          limit_marker='<!-- pr-lifecycle:over-limit -->'
+          # An empty pattern would match every branch; '^$' matches none.
+          re="${EXEMPT:-^\$}"
+          now=$(date -u +%s)
+
+          # Newest first. age_h is whole hours since the PR was opened.
+          prs=$(gh pr list --state open --limit 100 \
+            --json number,title,createdAt,headRefName \
+            | jq --arg re "$re" --argjson now "$now" '
+                [ .[]
+                  | select((.headRefName | test($re)) | not)
+                  | . + { age_h: ((($now - (.createdAt | fromdateiso8601)) / 3600) | floor) } ]
+                | sort_by(.createdAt) | reverse')
+
+          count=$(jq length <<<"$prs")
+          max_age_h=$(( MAX_AGE_DAYS * 24 ))
+
+          already_commented() {
+            gh api "repos/${GH_REPO}/issues/$1/comments" --paginate -q '.[].body' \
+              | grep -qF "$2"
+          }
+
+          {
+            echo "### Open pull requests: ${count} (limit ${MAX_OPEN})"
+            echo ""
+            if (( count > 0 )); then
+              echo "| PR | Branch | Open for |"
+              echo "|---|---|---|"
+              jq -r '.[] | "| #\(.number) \(.title) | `\(.headRefName)` | \(.age_h) h |"' <<<"$prs"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          # --- Too old ---------------------------------------------------------
+          stale=$(jq -r --argjson max "$max_age_h" '.[] | select(.age_h > $max) | .number' <<<"$prs")
+          if [[ -n "$stale" ]]; then
+            gh label create "$STALE_LABEL" --color B60205 \
+              --description "Open longer than the branch lifetime limit" --force >/dev/null
+          fi
+          for n in $stale; do
+            echo "::warning::PR #${n} has been open longer than ${MAX_AGE_DAYS} days."
+            gh api "repos/${GH_REPO}/issues/${n}/labels" -f "labels[]=${STALE_LABEL}" >/dev/null
+            if ! already_commented "$n" "$stale_marker"; then
+              printf '%s\n\n%s\n\n%s\n' \
+                "$stale_marker" \
+                "This pull request has been open for more than **${MAX_AGE_DAYS} days**." \
+                "The longer a branch lives, the further \`main\` moves underneath it. Merge what works and continue on a fresh branch, or split it." \
+                | gh pr comment "$n" --body-file -
+            fi
+          done
+
+          # --- Too many --------------------------------------------------------
+          if (( count > MAX_OPEN )); then
+            newest=$(jq -r '.[0].number' <<<"$prs")
+            echo "::warning::${count} pull requests are open (limit ${MAX_OPEN})."
+            if ! already_commented "$newest" "$limit_marker"; then
+              printf '%s\n\n%s\n\n%s\n' \
+                "$limit_marker" \
+                "There are now **${count} open pull requests** (the limit is ${MAX_OPEN})." \
+                "Work is accumulating unmerged. Merge or close the oldest ones before opening more." \
+                | gh pr comment "$newest" --body-file -
+            fi
+          fi

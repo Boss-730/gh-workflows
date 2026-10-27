@@ -1,0 +1,86 @@
+name: Branch name (reusable)
+
+# Checks a branch name is `<prefix>/<kebab-case-description>`. Bot branches
+# (Dependabot, release-please) are exempt by default — they name themselves
+# and cannot be told otherwise.
+#
+#   jobs:
+#     branch-name:
+#       uses: Boss-730/gh-workflows/.github/workflows/branch-name.yml@main
+#       with:
+#         branch_name: ${{ github.head_ref }}
+on:
+  workflow_call:
+    inputs:
+      branch_name:
+        description: 'The branch to check — usually github.head_ref'
+        type: string
+        required: true
+      prefixes:
+        description: 'Allowed prefixes, pipe-separated, without the slash'
+        type: string
+        required: false
+        default: 'feature|fix|doc|chore|hotfix'
+      exempt_pattern:
+        description: 'Regex (ERE); a matching branch passes without checks'
+        type: string
+        required: false
+        default: '^(dependabot/|release-please--)'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check branch name
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check branch name
+        env:
+          BRANCH: ${{ inputs.branch_name }}
+          PREFIXES: ${{ inputs.prefixes }}
+          EXEMPT: ${{ inputs.exempt_pattern }}
+        run: |
+          set -uo pipefail
+
+          if [[ -n "$EXEMPT" && "$BRANCH" =~ $EXEMPT ]]; then
+            echo "'$BRANCH' is a bot branch — exempt."
+            exit 0
+          fi
+
+          errors=()
+          prefix="${BRANCH%%/*}"
+          rest="${BRANCH#*/}"
+          prefix_re="^(${PREFIXES})$"
+          desc_re='^[a-z0-9]+(-[a-z0-9]+)*$'
+
+          if [[ "$BRANCH" != */* ]]; then
+            errors+=("No prefix. Start the name with one of: ${PREFIXES//|/, } followed by a slash.")
+          else
+            if [[ ! "$prefix" =~ $prefix_re ]]; then
+              errors+=("'${prefix}/' is not an allowed prefix. Use one of: ${PREFIXES//|/, }.")
+            fi
+            if [[ ! "$rest" =~ $desc_re ]]; then
+              errors+=("'${rest}' is not lowercase kebab-case (letters, digits, single hyphens, no further slashes).")
+            fi
+          fi
+
+          if (( ${#errors[@]} == 0 )); then
+            echo "'$BRANCH' is a valid branch name."
+            exit 0
+          fi
+
+          {
+            echo "### Branch name \`$BRANCH\` does not follow the convention"
+            echo ""
+            for e in "${errors[@]}"; do echo "- $e"; done
+            echo ""
+            echo "Expected \`<prefix>/<short-kebab-description>\`, e.g. \`feature/bulk-employee-import\`."
+            echo ""
+            echo "To fix it without losing the pull request, rename the branch from the"
+            echo "repository's **Branches** page on GitHub (open pull requests follow the"
+            echo "rename), then locally: \`git fetch && git branch -m OLD NEW && git branch -u origin/NEW\`."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          for e in "${errors[@]}"; do echo "::error::$e"; done
+          exit 1

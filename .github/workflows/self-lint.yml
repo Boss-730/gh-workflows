@@ -1,0 +1,16 @@
+name: Self lint
+
+# The workflows in this repo are only ever run by other repos, so without
+# this nothing lints them before a consuming repo finds out the hard way.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    uses: ./.github/workflows/actionlint.yml
