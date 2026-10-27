@@ -53,8 +53,10 @@ jobs:
         run: |
           set -euo pipefail
 
-          details=$(printf -- '- Workflow: %s\n- Run: %s\n- Commit: `%s`\n- Triggered by: @%s' \
-            "$WORKFLOW" "$RUN_URL" "${SHA:0:7}" "$ACTOR")
+          details="- Workflow: ${WORKFLOW}
+          - Run: ${RUN_URL}
+          - Commit: \`${SHA:0:7}\`
+          - Triggered by: @${ACTOR}"
 
           gh label create "$LABEL" --color D93F0B \
             --description "Opened automatically by a failing workflow" --force >/dev/null
