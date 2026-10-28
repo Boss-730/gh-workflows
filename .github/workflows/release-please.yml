@@ -21,7 +21,7 @@ name: Release Please (reusable)
 #     release-please:
 #       needs: quality
 #       permissions: { contents: write, pull-requests: write }
-#       uses: Boss-730/gh-workflows/.github/workflows/release-please.yml@main
+#       uses: Boss-730/gh-workflows/.github/workflows/release-please.yml@v1
 #       secrets:
 #         app_id: ${{ secrets.RELEASE_APP_ID }}
 #         app_private_key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}

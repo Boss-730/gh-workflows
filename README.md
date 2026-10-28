@@ -51,11 +51,14 @@ permissions:
 
 jobs:
   lint-title:
-    uses: Boss-730/gh-workflows/.github/workflows/pr-title.yml@main
+    uses: Boss-730/gh-workflows/.github/workflows/pr-title.yml@v1
     with:
       pr_title: ${{ github.event.pull_request.title }}
       pr_body: ${{ github.event.pull_request.body }}
 ```
+
+Always reference `@v1`, not `@main`: changes on `main` reach consumers only
+once they are tagged (see "Versioning" in [`CLAUDE.md`](CLAUDE.md)).
 
 Ready-made versions of every wrapper, plus a quality/CI/release skeleton,
 are in [`templates/`](templates/).

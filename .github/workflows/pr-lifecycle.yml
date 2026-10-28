@@ -14,7 +14,7 @@ name: PR lifecycle (reusable)
 #   jobs:
 #     lifecycle:
 #       permissions: { contents: read, pull-requests: write, issues: write }
-#       uses: Boss-730/gh-workflows/.github/workflows/pr-lifecycle.yml@main
+#       uses: Boss-730/gh-workflows/.github/workflows/pr-lifecycle.yml@v1
 on:
   workflow_call:
     inputs:

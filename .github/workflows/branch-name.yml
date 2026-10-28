@@ -6,7 +6,7 @@ name: Branch name (reusable)
 #
 #   jobs:
 #     branch-name:
-#       uses: Boss-730/gh-workflows/.github/workflows/branch-name.yml@main
+#       uses: Boss-730/gh-workflows/.github/workflows/branch-name.yml@v1
 #       with:
 #         branch_name: ${{ github.head_ref }}
 on:

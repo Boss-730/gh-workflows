@@ -10,7 +10,7 @@ name: Failure issue (reusable)
 #       needs: [deploy]
 #       if: failure()
 #       permissions: { issues: write }
-#       uses: Boss-730/gh-workflows/.github/workflows/failure-issue.yml@main
+#       uses: Boss-730/gh-workflows/.github/workflows/failure-issue.yml@v1
 #       with:
 #         title: 'Deploy failed'
 #         body: 'The production deploy did not complete.'
