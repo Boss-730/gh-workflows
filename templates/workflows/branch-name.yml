@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   branch-name:
-    uses: Boss-730/gh-workflows/.github/workflows/branch-name.yml@main
+    uses: Boss-730/gh-workflows/.github/workflows/branch-name.yml@v1
     with:
       branch_name: ${{ github.head_ref }}
       # Optional — the default is feature|fix|doc|chore|hotfix.

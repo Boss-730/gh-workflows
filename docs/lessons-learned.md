@@ -76,6 +76,13 @@ components. Pin it with `overrides` and handle the rules in their own PR.
 
 **A grouped majors PR rarely lands.** Close it, upgrade one major at a time.
 
+## Shared workflows
+
+**`@main` means every merge here is a deploy to every consumer.** The library
+was referenced as `@main` while it was being shaped; once it was proven it was
+tagged `v1` and consumers pinned to that, so a change here reaches them only
+when someone deliberately moves the tag.
+
 ## Plans
 
 **Branch protection is a paid feature on private repos** (HTTP 403 on free).

@@ -12,7 +12,7 @@ repositories owned by `Boss-730` via:
 ```yaml
 jobs:
   some-job:
-    uses: Boss-730/gh-workflows/.github/workflows/<file>.yml@main
+    uses: Boss-730/gh-workflows/.github/workflows/<file>.yml@v1
     with:
       ...
     secrets:
@@ -60,12 +60,43 @@ else would.
 
 ## Versioning
 
-Everything here is currently referenced by consuming repos as `@main`. That
-is appropriate while this library is new and actively shaped by real usage.
-**Once it stabilises, tag releases (`v1`, `v1.1`, …) and have consuming repos
-pin to a tag**, not `@main` — an untested change here should never be able to
-silently break every connected project's CI on the same day. Breaking changes
-to an existing workflow's inputs, outputs, or job names must bump a major tag.
+Consumers pin to the **major tag** `@v1`, never `@main`. A merge to `main`
+here changes nothing for any consumer until it is tagged, so an untested
+change cannot break every connected project's CI on the same day.
+
+Two kinds of tag:
+
+- `v1.0.0`, `v1.1.0`, … — fixed, never moved. One per release.
+- `v1` — moved forward to the newest `v1.x.y`. This is what consumers use,
+  so compatible fixes reach them without editing every repo.
+
+**What is breaking** (needs `v2`, not a `v1.x` release): removing or renaming
+an input, output or secret; making an optional input required; changing an
+input's default in a way that changes behaviour; **renaming a job** (see
+below). Adding an optional input or a new workflow is a minor release; a
+bug fix is a patch.
+
+### Releasing
+
+After the PR is merged and `self-lint` is green on `main`:
+
+```bash
+git switch main && git pull
+git tag -a v1.1.0 -m "v1.1.0: <one-line summary>"
+git tag -f -a v1 -m "v1 -> v1.1.0"
+git push origin v1.1.0
+git push -f origin v1
+gh release create v1.1.0 --title v1.1.0 --notes "<what changed>"
+```
+
+Then check the reference consumer: re-run any PR check there (or open a
+trivial PR) and confirm every check still appears and passes. If it broke,
+move `v1` back to the previous release
+(`git tag -f -a v1 -m "v1 -> v1.0.0" 'v1.0.0^{}'` and force-push) — that is
+the rollback, and it takes seconds.
+
+For a breaking change: tag `v2.0.0` and `v2`, leave `v1` where it is, and move
+each consumer to `@v2` in its own PR.
 
 **Job names are part of the interface.** A consumer's required check is
 named `<their job id> / <job name here>`. Renaming a job here silently breaks
@@ -85,6 +116,8 @@ every consumer's branch protection — treat it as a breaking change.
    Conventional Commits apply here too (`feat(workflows): add …`).
 5. Squash-merge with an explicit `--subject` and `--body`
    (see `docs/lessons-learned.md` for why).
+6. Tag a release (see "Releasing" above). Until then, no consumer sees the
+   change.
 
 ## For a Claude Code session working in a CONSUMING repo
 

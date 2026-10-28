@@ -22,4 +22,4 @@ permissions:
 
 jobs:
   lint:
-    uses: Boss-730/gh-workflows/.github/workflows/actionlint.yml@main
+    uses: Boss-730/gh-workflows/.github/workflows/actionlint.yml@v1
